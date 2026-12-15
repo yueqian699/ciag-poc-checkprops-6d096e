@@ -1,0 +1,13 @@
+name: POC-PUSH-DISPATCH-CONTROL
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  control:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hello
+        run: echo push-dispatch-control-ok
