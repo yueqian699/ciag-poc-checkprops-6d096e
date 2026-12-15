@@ -1,0 +1,12 @@
+name: POC-TRIVIAL-CONTROL
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  control:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hello
+        run: echo control-run-ok
