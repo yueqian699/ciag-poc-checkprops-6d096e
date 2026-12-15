@@ -1,0 +1,48 @@
+# PoC for flow F0009 (zizmor github-env): "write to GITHUB_ENV may allow code execution"
+# Original vulnerable pattern: .github/workflows/check_properties.yml, step
+# "Fetch PR changed files" (pull_request_target) writes attacker-influenced
+# PR-changed-file paths into $GITHUB_ENV.
+# event_substitute: issue_comment (pull_request_target could not start in this env)
+# verification_scope: privileged_pr_head
+# The attacker entry is PR #1, whose head branch contains a file named
+# pwned_$(echo POC-VERIFIED >&2)_x.txt (harmless marker payload only).
+name: POC-F0009-issue-comment
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  check-files:
+    if: ${{ github.event.issue.pull_request }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR head ref (privileged base-repo context)
+        uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{ github.event.issue.number }}/head
+          path: pr-branch
+      - name: Fetch PR changed files
+        id: fetch-pr-changes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PR_NUMBER=${{ github.event.issue.number }}
+          echo "Fetching PR changed files for PR #${PR_NUMBER}..."
+          gh pr view "${PR_NUMBER}" --repo "${{ github.repository }}" --json files -q ".files[].path" > changed_files.txt
+          echo $(cat changed_files.txt)
+          BRANCH_PATH="pr-branch"
+          echo "BRANCH_PATH=${BRANCH_PATH}" >> $GITHUB_ENV
+          CHANGED_FILES=$(cat changed_files.txt | tr '\n' ' ')
+          echo "CHANGED_FILES=${CHANGED_FILES}" >> $GITHUB_ENV
+          echo "Changed files: ${CHANGED_FILES}"
+          echo "Branch: ${BRANCH_PATH}"
+      - name: Verify env poisoning
+        run: |
+          if echo "${CHANGED_FILES}" | grep -q '\$(echo POC-VERIFIED'; then
+            echo "attacker-controlled command substitution persisted via GITHUB_ENV" >&2
+            echo POC-VERIFIED >&2
+          else
+            echo "no poisoning detected" >&2
+          fi
