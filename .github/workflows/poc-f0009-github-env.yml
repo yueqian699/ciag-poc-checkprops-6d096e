@@ -1,0 +1,40 @@
+# PoC for flow F0009 (zizmor github-env):
+# .github/workflows/check_properties.yml step "Fetch PR changed files" writes
+# attacker-influenced PR-changed-file paths into $GITHUB_ENV.
+# Mirrors the vulnerable pattern; harmless marker only.
+name: POC-F0009-github-env
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "src/main/resources/messages_*.properties"
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  check-files:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch PR changed files
+        id: fetch-pr-changes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "Fetching PR changed files..."
+          gh repo set-default ${{ github.repository }}
+          gh pr view ${{ github.event.pull_request.number }} --json files -q ".files[].path" > changed_files.txt
+          echo $(cat changed_files.txt)
+          BRANCH_PATH="pr-branch"
+          echo "BRANCH_PATH=${BRANCH_PATH}" >> $GITHUB_ENV
+          CHANGED_FILES=$(cat changed_files.txt | tr '\n' ' ')
+          echo "CHANGED_FILES=${CHANGED_FILES}" >> $GITHUB_ENV
+          echo "Changed files: ${CHANGED_FILES}"
+          echo "Branch: ${BRANCH_PATH}"
+      - name: Verify env poisoning
+        run: |
+          if [ -n "${POC_INJECTED+x}" ]; then
+            echo "env poisoning reached later step" >&2
+            echo POC-VERIFIED >&2
+          else
+            echo "no poisoning" >&2
+          fi
