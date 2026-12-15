@@ -1,0 +1,12 @@
+name: POC-PR-CONTROL
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  control:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hello
+        run: echo pr-control-ok
